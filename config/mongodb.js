@@ -10,21 +10,18 @@
 
 // export default connectDB;
 
-
-
 import mongoose from "mongoose";
 
 const connectDB = async () => {
   try {
     
     mongoose.connection.on("connected", () => {
-      console.log("✅ MongoDB connected");
+      console.log("Local MongoDB connected");
     });
 
     await mongoose.connect(
-"mongodb+srv://bunnyboyyy9_db_user:ashfaqqureshi786@cluster0.w1cswnr.mongodb.net/prodcut?retryWrites=true&w=majority&appName=Cluster0"
+"mongodb://127.0.0.1:27017/ecommerceDB"
     );
-
 
   } catch (error) {
     console.error("❌ MongoDB connection error:", error);
