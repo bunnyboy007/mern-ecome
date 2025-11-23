@@ -3,12 +3,12 @@ import jwt from "jsonwebtoken";
 import validator from "validator";
 import userModel from "../models/userModel.js";
 
-// INFO: Function to create token
+// Create Token
 const createToken = (id) => {
   return jwt.sign({ id }, "MYJWTSECRETASHFAQ");
 };
 
-// INFO: Route for user login
+// USER LOGIN
 const loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -16,50 +16,48 @@ const loginUser = async (req, res) => {
     const user = await userModel.findOne({ email });
 
     if (!user) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Invalid email or password" });
+      return res.status(400).json({ success: false, message: "Invalid email or password" });
     }
 
     const isPasswordCorrect = await bcrypt.compare(password, user.password);
 
-    if (isPasswordCorrect) {
-      const token = createToken(user._id);
-      res.status(200).json({
-         success:  true,
-          token,
-          message: "Login successful",
-          userId: user._id,
-
-        });
-    } else {
-      res
-        .status(400)
-        .json({ success: false, message: "Invalid email or password" });
+    if (!isPasswordCorrect) {
+      return res.status(400).json({ success: false, message: "Invalid email or password" });
     }
+
+    const token = createToken(user._id);
+
+    return res.status(200).json({
+      success: true,
+      token,
+      message: "Login successful",
+      userId: user._id,
+      user: {
+        name: user.name,
+        email: user.email,
+        mobile: user.mobile,
+      },
+    });
   } catch (error) {
-    console.log("Error while logging in user: ", error);
+    console.log("Error while logging in user:", error);
     res.status(500).json({ success: false, message: error.message });
   }
 };
 
-// INFO: Route for user registration
+// USER REGISTER
 const registerUser = async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, mobile, password } = req.body;
 
-    // INFO: Check if user already exists
     const userExists = await userModel.findOne({ email });
     if (userExists) {
-      return res
-        .status(400)
-        .json({ success: false, message: "User already exists" });
+      return res.status(400).json({ success: false, message: "User already exists" });
     }
 
-    // INFO: Validating email and password
     if (!validator.isEmail(email)) {
       return res.status(400).json({ success: false, message: "Invalid email" });
     }
+
     if (password.length < 8) {
       return res.status(400).json({
         success: false,
@@ -67,58 +65,82 @@ const registerUser = async (req, res) => {
       });
     }
 
-    // INFO: Hashing user password
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    // INFO: Create new user
     const newUser = new userModel({
       name,
       email,
+      mobile,
       password: hashedPassword,
     });
 
-    // INFO: Save user to database
     const user = await newUser.save();
 
-    // INFO: Create token
     const token = createToken(user._id);
 
-    // INFO: Return success response
-    res.status(200).json({
-       success: true, 
-       token ,
-       userId: user._id, 
-      });
+    return res.status(200).json({
+      success: true,
+      token,
+      userId: user._id,
+      user: {
+        name: user.name,
+        email: user.email,
+        mobile: user.mobile,
+      },
+    });
   } catch (error) {
-    console.log("Error while registering user: ", error);
+    console.log("Error while registering user:", error);
     res.status(500).json({ success: false, message: error.message });
   }
 };
 
+// GET USER PROFILE (Protected Route)
+const getUserProfile = async (req, res) => {
+  try {
+    const userId = req.userId;   // <-- Token se mila hua ID
 
+    const user = await userModel.findById(userId).select("-password");
 
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
 
+    res.status(200).json({
+      success: true,
+      user,
+    });
+  } catch (error) {
+    console.log("Profile Fetch Error:", error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
 
+// ADMIN LOGIN
 const loginAdmin = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    // Hardcoded admin credentials
     const ADMIN_EMAIL = "admin@trendify.com";
     const ADMIN_PASSWORD = "admin@123";
-    const JWT_SECRET = "trendify_secret_123"; // <- chosen secret
+    const JWT_SECRET = "trendify_secret_123";
 
     if (email === ADMIN_EMAIL && password === ADMIN_PASSWORD) {
-      const token = jwt.sign({ role: "admin", email }, JWT_SECRET, { expiresIn: "7d" });
-      res.status(200).json({ success: true, token });
-    } else {
-      res.status(400).json({ success: false, message: "Invalid email or password" });
+      const token = jwt.sign({ role: "admin", email }, JWT_SECRET, {
+        expiresIn: "7d",
+      });
+      return res.status(200).json({ success: true, token });
     }
+
+    return res.status(400).json({
+      success: false,
+      message: "Invalid email or password",
+    });
   } catch (error) {
-    console.log("Error while logging in admin: ", error);
+    console.log("Error while logging in admin:", error);
     res.status(500).json({ success: false, message: error.message });
   }
 };
 
-export { loginUser, registerUser, loginAdmin };
+export { getUserProfile, loginAdmin, loginUser, registerUser };
+
